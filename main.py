@@ -116,8 +116,8 @@ def main():
     claude_do(
         """
         Plot using plotly a graph with:
-        - x axis has title "date"
-        - y axis has title "context length" and is log scale
+        - x axis has title "Release Date"
+        - y axis has title "Context Length" and is log scale
         - a point per model with the model name written next to it, please position the text smartly to minimize text overlapping
         - the exponential best fit and confidence intervals on the graph with appropriate legend saying what it is and what the confidence level is
         - the title is "Context lengths of frontier models over time."

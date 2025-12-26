@@ -8,13 +8,14 @@ import numpy as np
 def do_the_thing(models, best_exponential_fits, save_filename):
     """
     Plot using plotly a graph with:
-    - x axis has title "date"
-    - y axis has title "context length" and is log scale
+    - x axis has title "Release Date"
+    - y axis has title "Context Length" and is log scale
     - a point per model with the model name written next to it, please position the text smartly to minimize text overlapping
     - the exponential best fit and confidence intervals on the graph with appropriate legend saying what it is and what the confidence level is
     - the title is "Context lengths of frontier models over time."
     - save the figure and don't .show() it
     """
+    
     # Type assertions for models
     assert isinstance(models, list), f"models must be a list, got {type(models)}"
     for model in models:
@@ -30,185 +31,170 @@ def do_the_thing(models, best_exponential_fits, save_filename):
     assert len(best_exponential_fits) > 0, "best_exponential_fits must not be empty"
     
     for fit in best_exponential_fits:
-        assert hasattr(fit, 'a') and hasattr(fit, 'b'), f"Each fit must have 'a' and 'b' attributes"
-        assert hasattr(fit.a, 'confidence_level') and hasattr(fit.a, 'observed') and hasattr(fit.a, 'lower') and hasattr(fit.a, 'upper'), "fit.a must have ConfidenceInterval attributes"
-        assert hasattr(fit.b, 'confidence_level') and hasattr(fit.b, 'observed') and hasattr(fit.b, 'lower') and hasattr(fit.b, 'upper'), "fit.b must have ConfidenceInterval attributes"
+        assert hasattr(fit, 'a'), f"Each fit must have 'a' attribute"
+        assert hasattr(fit, 'b'), f"Each fit must have 'b' attribute"
+        assert hasattr(fit.a, 'confidence_level'), f"fit.a must have 'confidence_level'"
+        assert hasattr(fit.a, 'observed'), f"fit.a must have 'observed'"
+        assert hasattr(fit.a, 'lower'), f"fit.a must have 'lower'"
+        assert hasattr(fit.a, 'upper'), f"fit.a must have 'upper'"
+        assert hasattr(fit.b, 'confidence_level'), f"fit.b must have 'confidence_level'"
+        assert hasattr(fit.b, 'observed'), f"fit.b must have 'observed'"
+        assert hasattr(fit.b, 'lower'), f"fit.b must have 'lower'"
+        assert hasattr(fit.b, 'upper'), f"fit.b must have 'upper'"
     
-    # Assert that all observed values are the same across fits
-    observed_a = best_exponential_fits[0].a.observed
-    observed_b = best_exponential_fits[0].b.observed
+    # Assert that 'observed' values are the same across all fits
+    first_a_observed = best_exponential_fits[0].a.observed
+    first_b_observed = best_exponential_fits[0].b.observed
     for fit in best_exponential_fits:
-        assert fit.a.observed == observed_a, f"All fits must have the same observed 'a' value. Expected {observed_a}, got {fit.a.observed}"
-        assert fit.b.observed == observed_b, f"All fits must have the same observed 'b' value. Expected {observed_b}, got {fit.b.observed}"
+        assert fit.a.observed == first_a_observed, f"All fits must have same observed 'a' value. Expected {first_a_observed}, got {fit.a.observed}"
+        assert fit.b.observed == first_b_observed, f"All fits must have same observed 'b' value. Expected {first_b_observed}, got {fit.b.observed}"
     
     # Type assertion for save_filename
-    assert isinstance(save_filename, str), f"save_filename must be a string, got {type(save_filename)}"
+    assert isinstance(save_filename, str), f"save_filename must be str, got {type(save_filename)}"
     
-    # Reference date for x-axis calculation
+    # Reference date for x calculation
     reference_date = datetime.datetime(2019, 1, 1, 0, 0, 0)
     
     # Extract data from models
-    dates = [model.release_date for model in models]
+    release_dates = [model.release_date for model in models]
     context_lengths = [model.context_length_tokens for model in models]
     names = [model.name for model in models]
     
-    # Calculate days from reference date
-    days_from_ref = [(d - reference_date).total_seconds() / (24 * 3600) for d in dates]
+    # Calculate days from reference date for each model
+    days_from_ref = [(rd - reference_date).total_seconds() / (24 * 3600) for rd in release_dates]
     
     # Create figure
     fig = go.Figure()
     
-    # Add scatter points for models
-    fig.add_trace(go.Scatter(
-        x=dates,
-        y=context_lengths,
-        mode='markers',
-        name='Models',
-        marker=dict(size=10, color='blue'),
-        text=names,
-        hovertemplate='%{text}<br>Date: %{x}<br>Context Length: %{y}<extra></extra>'
-    ))
-    
-    # Smart text positioning to minimize overlap
-    # Sort models by date for positioning logic
-    sorted_indices = sorted(range(len(dates)), key=lambda i: (dates[i], context_lengths[i]))
-    
-    # Determine text positions based on local context
-    text_positions = []
-    for i, model in enumerate(models):
-        # Default position
-        pos = 'top right'
-        
-        # Check for nearby models and adjust
-        current_date = dates[i]
-        current_length = context_lengths[i]
-        
-        # Count models above and below at similar dates
-        above_count = 0
-        below_count = 0
-        left_count = 0
-        right_count = 0
-        
-        for j, other_model in enumerate(models):
-            if i == j:
-                continue
-            date_diff = abs((dates[j] - current_date).total_seconds() / (24 * 3600))
-            if date_diff < 180:  # Within 6 months
-                if context_lengths[j] > current_length:
-                    above_count += 1
-                else:
-                    below_count += 1
-                if dates[j] < current_date:
-                    left_count += 1
-                else:
-                    right_count += 1
-        
-        # Choose position based on crowding
-        if above_count > below_count:
-            if left_count > right_count:
-                pos = 'bottom right'
-            else:
-                pos = 'bottom left'
-        else:
-            if left_count > right_count:
-                pos = 'top right'
-            else:
-                pos = 'top left'
-        
-        text_positions.append(pos)
-    
-    # Add text annotations for each model
-    for i, model in enumerate(models):
-        fig.add_annotation(
-            x=dates[i],
-            y=context_lengths[i],
-            text=names[i],
-            showarrow=False,
-            xanchor='left' if 'right' in text_positions[i] else 'right',
-            yanchor='bottom' if 'top' in text_positions[i] else 'top',
-            font=dict(size=9),
-            xshift=5 if 'right' in text_positions[i] else -5,
-            yshift=5 if 'top' in text_positions[i] else -5
-        )
-    
-    # Generate x values for the fit curves
-    min_date = min(dates)
-    max_date = max(dates)
-    # Extend range a bit for visualization
-    date_range_days = (max_date - min_date).total_seconds() / (24 * 3600)
-    extend_days = date_range_days * 0.05
-    
-    min_days = (min_date - reference_date).total_seconds() / (24 * 3600) - extend_days
-    max_days = (max_date - reference_date).total_seconds() / (24 * 3600) + extend_days
-    
-    x_days = np.linspace(min_days, max_days, 200)
-    x_dates = [reference_date + datetime.timedelta(days=float(d)) for d in x_days]
-    
-    # Plot the best fit line (using observed values)
-    a_observed = best_exponential_fits[0].a.observed
-    b_observed = best_exponential_fits[0].b.observed
-    y_fit = a_observed * np.exp(b_observed * x_days)
-    
-    fig.add_trace(go.Scatter(
-        x=x_dates,
-        y=y_fit,
-        mode='lines',
-        name='Exponential fit (y = a·exp(b·x))',
-        line=dict(color='red', width=2)
-    ))
-    
-    # Sort fits by confidence level (higher confidence = narrower interval, plot last/on top)
+    # Sort fits by confidence level (highest first) so we plot wider intervals first
     sorted_fits = sorted(best_exponential_fits, key=lambda f: f.a.confidence_level, reverse=True)
     
-    # Color palette for confidence intervals
-    colors = ['rgba(255, 0, 0, 0.1)', 'rgba(255, 100, 0, 0.15)', 'rgba(255, 150, 0, 0.2)', 
-              'rgba(255, 200, 0, 0.25)', 'rgba(200, 200, 0, 0.3)']
+    # Generate x values for the fit curves (spanning the range of data with some padding)
+    min_days = min(days_from_ref)
+    max_days = max(days_from_ref)
+    padding = (max_days - min_days) * 0.05
+    x_days = np.linspace(min_days - padding, max_days + padding, 200)
+    x_dates = [reference_date + datetime.timedelta(days=float(d)) for d in x_days]
     
-    # Plot confidence intervals
-    for idx, fit in enumerate(sorted_fits):
+    # Get observed values (same for all fits)
+    a_obs = first_a_observed
+    b_obs = first_b_observed
+    
+    # Plot confidence intervals for each fit
+    colors = ['rgba(100, 149, 237, 0.3)', 'rgba(100, 149, 237, 0.2)', 'rgba(100, 149, 237, 0.15)', 
+              'rgba(100, 149, 237, 0.1)', 'rgba(100, 149, 237, 0.08)']
+    
+    for i, fit in enumerate(sorted_fits):
         confidence_level = fit.a.confidence_level
         
-        # For confidence intervals on exponential, we compute bounds
-        # Using the lower and upper bounds on a and b
-        # Conservative approach: use combinations that give widest bounds
-        a_lower, a_upper = fit.a.lower, fit.a.upper
-        b_lower, b_upper = fit.b.lower, fit.b.upper
+        # Calculate upper and lower bounds for the confidence interval
+        # For the interval, we use the extreme combinations of a and b
+        # Upper bound: max of all combinations
+        # Lower bound: min of all combinations
         
-        # Compute upper and lower bounds for y
-        # Since y = a * exp(b * x), and a, b are positive, and x (days) is positive:
-        # Upper bound: a_upper * exp(b_upper * x)
-        # Lower bound: a_lower * exp(b_lower * x)
-        y_upper = a_upper * np.exp(b_upper * x_days)
-        y_lower = a_lower * np.exp(b_lower * x_days)
+        y_combinations = []
+        for a_val in [fit.a.lower, fit.a.upper]:
+            for b_val in [fit.b.lower, fit.b.upper]:
+                y_comb = a_val * np.exp(b_val * x_days)
+                y_combinations.append(y_comb)
         
-        color_idx = idx % len(colors)
-        fill_color = colors[color_idx]
+        y_upper = np.maximum.reduce(y_combinations)
+        y_lower = np.minimum.reduce(y_combinations)
         
-        # Add filled area for confidence interval
+        color = colors[i % len(colors)]
+        
+        # Add confidence interval as a filled area
         fig.add_trace(go.Scatter(
-            x=list(x_dates) + list(reversed(x_dates)),
-            y=list(y_upper) + list(reversed(y_lower)),
+            x=x_dates + x_dates[::-1],
+            y=np.concatenate([y_upper, y_lower[::-1]]).tolist(),
             fill='toself',
-            fillcolor=fill_color,
+            fillcolor=color,
             line=dict(color='rgba(255,255,255,0)'),
-            name=f'{int(confidence_level * 100)}% Confidence Interval',
-            hoverinfo='skip'
+            hoverinfo='skip',
+            showlegend=True,
+            name=f'{int(confidence_level * 100)}% Confidence Interval'
         ))
+    
+    # Plot the best fit line (observed values)
+    y_fit = a_obs * np.exp(b_obs * x_days)
+    fig.add_trace(go.Scatter(
+        x=x_dates,
+        y=y_fit.tolist(),
+        mode='lines',
+        line=dict(color='blue', width=2),
+        name='Best Exponential Fit (y = a·exp(b·x))'
+    ))
+    
+    # Determine text positions to minimize overlap
+    # Strategy: alternate positions based on index and check for nearby points
+    positions = []
+    sorted_indices = sorted(range(len(days_from_ref)), key=lambda i: (days_from_ref[i], context_lengths[i]))
+    
+    for idx, i in enumerate(sorted_indices):
+        # Check nearby points and alternate positions
+        x_val = days_from_ref[i]
+        y_val = context_lengths[i]
+        
+        # Find nearby points
+        nearby_above = 0
+        nearby_below = 0
+        for j in sorted_indices:
+            if i != j:
+                x_other = days_from_ref[j]
+                y_other = context_lengths[j]
+                # Consider points "nearby" if they're within a certain range
+                x_range = (max_days - min_days) * 0.1
+                if abs(x_val - x_other) < x_range:
+                    if y_other > y_val:
+                        nearby_above += 1
+                    else:
+                        nearby_below += 1
+        
+        # Position based on surrounding points and index
+        if nearby_above > nearby_below:
+            positions.append('bottom right')
+        elif nearby_below > nearby_above:
+            positions.append('top right')
+        elif idx % 4 == 0:
+            positions.append('top right')
+        elif idx % 4 == 1:
+            positions.append('bottom right')
+        elif idx % 4 == 2:
+            positions.append('top left')
+        else:
+            positions.append('bottom left')
+    
+    # Create final position list in original order
+    text_positions = [''] * len(models)
+    for idx, i in enumerate(sorted_indices):
+        text_positions[i] = positions[idx]
+    
+    # Add scatter points for models
+    fig.add_trace(go.Scatter(
+        x=release_dates,
+        y=context_lengths,
+        mode='markers+text',
+        marker=dict(size=8, color='red'),
+        text=names,
+        textposition=text_positions,
+        textfont=dict(size=9),
+        name='Models',
+        hovertemplate='<b>%{text}</b><br>Release Date: %{x}<br>Context Length: %{y:,}<extra></extra>'
+    ))
     
     # Update layout
     fig.update_layout(
         title='Context lengths of frontier models over time.',
-        xaxis_title='date',
-        yaxis_title='context length',
+        xaxis_title='Release Date',
+        yaxis_title='Context Length',
         yaxis_type='log',
-        showlegend=True,
+        hovermode='closest',
         legend=dict(
             yanchor='top',
             y=0.99,
             xanchor='left',
             x=0.01
-        ),
-        hovermode='closest'
+        )
     )
     
     # Save the figure
