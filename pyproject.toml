@@ -1,0 +1,14 @@
+[project]
+name = "context-length-scaling-with-time"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = "==3.13.7"
+dependencies = [
+    "claude-do",
+    "numpy==2.4.0",
+    "plotly==6.5.0",
+]
+
+[tool.uv.sources]
+claude-do = { git = "https://github.com/astowolfo/claude_do", rev = "c0392fc" }
